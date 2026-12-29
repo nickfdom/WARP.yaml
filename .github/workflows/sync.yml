@@ -1,1 +1,36 @@
 
+name: Upstream Sync
+
+on:
+  schedule:
+    # 每 48 小时（每 2 天）自动同步一次，UTC 00:00（北京时间 08:00）
+    - cron: '0 0 */2 * *'
+  workflow_dispatch: # 支持手动点击运行
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Pull upstream code cleanly
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # 1. 克隆原仓库到临时目录，删掉其中的 .github 和 .git
+          git clone --depth=1 --branch main https://github.com/CMToolbox/WARP.yaml.git /tmp/upstream
+          rm -rf /tmp/upstream/.github
+          rm -rf /tmp/upstream/.git
+
+          # 2. 清理当前仓库除 .git 和 .github 外的文件，防止作者删文件时残留
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '.git' ! -name '.github' -exec rm -rf {} +
+
+          # 3. 复制最新代码并提交推送
+          cp -r /tmp/upstream/. .
+          git add -A
+          git commit -m "Sync from upstream" || exit 0
+          git push origin main
